@@ -56,8 +56,8 @@ test("AC1/AC3: typing 'list' shows the CLI's list output for existing todos", as
     status: 200,
     statusText: 'OK',
     json: async () => ([
-      { id: 1, title: 'Buy milk', done: false },
-      { id: 2, title: 'Water the plants', done: false, priority: 'low' },
+      { id: 1, title: 'Buy milk', done: false, groupName: 'General' },
+      { id: 2, title: 'Water the plants', done: false, priority: 'low', groupName: 'General' },
     ]),
   });
 
@@ -66,7 +66,10 @@ test("AC1/AC3: typing 'list' shows the CLI's list output for existing todos", as
 
     assert.equal(res.status, 200);
     assert.equal(res.json.exitCode, 0);
-    assert.deepEqual(res.json.lines, ['1  [ ] Buy milk', '2  [ ] Water the plants (priority: low)']);
+    assert.deepEqual(res.json.lines, [
+      '1  [ ] Buy milk (group: General)',
+      '2  [ ] Water the plants (priority: low) (group: General)',
+    ]);
   });
 });
 
@@ -78,7 +81,7 @@ test("AC1/AC3: typing 'add' shows the CLI's add output for the created todo", as
       ok: true,
       status: 201,
       statusText: 'Created',
-      json: async () => ({ id: 3, title: 'Renew passport', done: false, due: '2026-11-01' }),
+      json: async () => ({ id: 3, title: 'Renew passport', done: false, due: '2026-11-01', groupName: 'General' }),
     };
   };
 
@@ -87,7 +90,7 @@ test("AC1/AC3: typing 'add' shows the CLI's add output for the created todo", as
 
     assert.equal(res.json.exitCode, 0);
     assert.deepEqual(capturedBody, { title: 'Renew passport', due: '2026-11-01' });
-    assert.deepEqual(res.json.lines, ['Added task 3  [ ] Renew passport (due: 2026-11-01)']);
+    assert.deepEqual(res.json.lines, ['Added task 3  [ ] Renew passport (due: 2026-11-01) (group: General)']);
   });
 });
 
@@ -96,14 +99,14 @@ test("AC1/AC3: typing 'update' shows the CLI's update output for the changed pri
     ok: true,
     status: 200,
     statusText: 'OK',
-    json: async () => ({ id: 1, title: 'Buy milk', done: false, priority: 'high' }),
+    json: async () => ({ id: 1, title: 'Buy milk', done: false, priority: 'high', groupName: 'General' }),
   });
 
   await withServer({ baseUrl: 'http://api.internal:3000', fetchImpl }, async (socketPath) => {
     const res = await runCommand(socketPath, 'update 1 --priority high');
 
     assert.equal(res.json.exitCode, 0);
-    assert.deepEqual(res.json.lines, ['Updated task 1  [ ] Buy milk (priority: high)']);
+    assert.deepEqual(res.json.lines, ['Updated task 1  [ ] Buy milk (priority: high) (group: General)']);
   });
 });
 
@@ -150,7 +153,12 @@ test("AC2/AC3: 'complete <id>' sends and reads the completed field the API actua
       };
     }
     capturedBody = body;
-    return { ok: true, status: 200, statusText: 'OK', json: async () => ({ id: 1, title: 'Buy milk', completed: true }) };
+    return {
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      json: async () => ({ id: 1, title: 'Buy milk', completed: true, groupName: 'General' }),
+    };
   };
 
   await withServer({ baseUrl: 'http://api.internal:3000', fetchImpl }, async (socketPath) => {
@@ -158,7 +166,7 @@ test("AC2/AC3: 'complete <id>' sends and reads the completed field the API actua
 
     assert.deepEqual(capturedBody, { completed: true });
     assert.equal(res.json.exitCode, 0);
-    assert.deepEqual(res.json.lines, ['Completed task 1  [x] Buy milk']);
+    assert.deepEqual(res.json.lines, ['Completed task 1  [x] Buy milk (group: General)']);
   });
 });
 
@@ -175,7 +183,12 @@ test("AC2/AC3: 'reopen <id>' sends and reads the completed field the API actuall
       };
     }
     capturedBody = body;
-    return { ok: true, status: 200, statusText: 'OK', json: async () => ({ id: 1, title: 'Buy milk', completed: false }) };
+    return {
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      json: async () => ({ id: 1, title: 'Buy milk', completed: false, groupName: 'General' }),
+    };
   };
 
   await withServer({ baseUrl: 'http://api.internal:3000', fetchImpl }, async (socketPath) => {
@@ -183,6 +196,98 @@ test("AC2/AC3: 'reopen <id>' sends and reads the completed field the API actuall
 
     assert.deepEqual(capturedBody, { completed: false });
     assert.equal(res.json.exitCode, 0);
-    assert.deepEqual(res.json.lines, ['Reopened task 1  [ ] Buy milk']);
+    assert.deepEqual(res.json.lines, ['Reopened task 1  [ ] Buy milk (group: General)']);
+  });
+});
+
+test("AC9: typing 'group add' shows the CLI's group add output", async () => {
+  let capturedBody;
+  const fetchImpl = async (url, options) => {
+    capturedBody = JSON.parse(options.body);
+    return {
+      ok: true,
+      status: 201,
+      statusText: 'Created',
+      json: async () => ({ id: 'g2', name: 'Work', isDefault: false }),
+    };
+  };
+
+  await withServer({ baseUrl: 'http://api.internal:3000', fetchImpl }, async (socketPath) => {
+    const res = await runCommand(socketPath, 'group add Work');
+
+    assert.equal(res.json.exitCode, 0);
+    assert.deepEqual(capturedBody, { name: 'Work' });
+    assert.deepEqual(res.json.lines, ['Added group g2 Work']);
+  });
+});
+
+test("AC9: typing 'group list' shows the CLI's group list output, marking the default", async () => {
+  const fetchImpl = async () => ({
+    ok: true,
+    status: 200,
+    statusText: 'OK',
+    json: async () => ([
+      { id: 'g1', name: 'General', isDefault: true },
+      { id: 'g2', name: 'Work', isDefault: false },
+    ]),
+  });
+
+  await withServer({ baseUrl: 'http://api.internal:3000', fetchImpl }, async (socketPath) => {
+    const res = await runCommand(socketPath, 'group list');
+
+    assert.equal(res.json.exitCode, 0);
+    assert.deepEqual(res.json.lines, ['g1  General (default)', 'g2  Work']);
+  });
+});
+
+test("AC9: typing 'group default' shows the CLI's confirmation output", async () => {
+  const fetchImpl = async () => ({
+    ok: true,
+    status: 200,
+    statusText: 'OK',
+    json: async () => ({ id: 'g2', name: 'Work', isDefault: true }),
+  });
+
+  await withServer({ baseUrl: 'http://api.internal:3000', fetchImpl }, async (socketPath) => {
+    const res = await runCommand(socketPath, 'group default g2');
+
+    assert.equal(res.json.exitCode, 0);
+    assert.deepEqual(res.json.lines, ['Default group is now Work']);
+  });
+});
+
+test("AC9: typing 'group delete' shows the API's refusal message, the same as the CLI", async () => {
+  const fetchImpl = async () => ({
+    ok: false,
+    status: 409,
+    statusText: 'Conflict',
+    json: async () => ({
+      error: 'Group g1 is the current default group and cannot be deleted; make another group default first.',
+    }),
+  });
+
+  await withServer({ baseUrl: 'http://api.internal:3000', fetchImpl }, async (socketPath) => {
+    const res = await runCommand(socketPath, 'group delete g1');
+
+    assert.equal(res.json.exitCode, 1);
+    assert.deepEqual(res.json.lines, [
+      'Error: Group g1 is the current default group and cannot be deleted; make another group default first.',
+    ]);
+  });
+});
+
+test("AC9: typing 'update --group' shows the CLI's output for the moved task, the same as the CLI", async () => {
+  const fetchImpl = async () => ({
+    ok: true,
+    status: 200,
+    statusText: 'OK',
+    json: async () => ({ id: 1, title: 'Buy milk', done: false, groupId: 'g2', groupName: 'Work' }),
+  });
+
+  await withServer({ baseUrl: 'http://api.internal:3000', fetchImpl }, async (socketPath) => {
+    const res = await runCommand(socketPath, 'update 1 --group g2');
+
+    assert.equal(res.json.exitCode, 0);
+    assert.deepEqual(res.json.lines, ['Updated task 1  [ ] Buy milk (group: Work)']);
   });
 });
