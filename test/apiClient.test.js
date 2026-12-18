@@ -229,6 +229,162 @@ test('deleteTask sends a DELETE and tolerates an empty response body', async () 
   assert.equal(result, null);
 });
 
+test('AC1: createGroup posts the name and returns the created group', async () => {
+  let capturedUrl;
+  let capturedOptions;
+  const fetchImpl = async (url, options) => {
+    capturedUrl = url;
+    capturedOptions = options;
+    return jsonResponse(201, { id: 'g2', name: 'Work', isDefault: false });
+  };
+  const client = createApiClient('http://localhost:3000', fetchImpl);
+
+  const group = await client.createGroup('Work');
+
+  assert.equal(capturedUrl, 'http://localhost:3000/groups');
+  assert.equal(capturedOptions.method, 'POST');
+  assert.deepEqual(JSON.parse(capturedOptions.body), { name: 'Work' });
+  assert.deepEqual(group, { id: 'g2', name: 'Work', isDefault: false });
+});
+
+test('AC2: listGroups returns every group', async () => {
+  const fetchImpl = async () => jsonResponse(200, [
+    { id: 'g1', name: 'General', isDefault: true },
+    { id: 'g2', name: 'Work', isDefault: false },
+  ]);
+  const client = createApiClient('http://localhost:3000', fetchImpl);
+
+  const groups = await client.listGroups();
+
+  assert.deepEqual(groups, [
+    { id: 'g1', name: 'General', isDefault: true },
+    { id: 'g2', name: 'Work', isDefault: false },
+  ]);
+});
+
+test('AC3: setDefaultGroup sends a PATCH with isDefault: true', async () => {
+  let capturedUrl;
+  let capturedOptions;
+  const fetchImpl = async (url, options) => {
+    capturedUrl = url;
+    capturedOptions = options;
+    return jsonResponse(200, { id: 'g2', name: 'Work', isDefault: true });
+  };
+  const client = createApiClient('http://localhost:3000', fetchImpl);
+
+  const group = await client.setDefaultGroup('g2');
+
+  assert.equal(capturedUrl, 'http://localhost:3000/groups/g2');
+  assert.equal(capturedOptions.method, 'PATCH');
+  assert.deepEqual(JSON.parse(capturedOptions.body), { isDefault: true });
+  assert.deepEqual(group, { id: 'g2', name: 'Work', isDefault: true });
+});
+
+test('AC4: deleteGroup sends a DELETE and tolerates an empty response body', async () => {
+  let capturedUrl;
+  let capturedOptions;
+  const fetchImpl = async (url, options) => {
+    capturedUrl = url;
+    capturedOptions = options;
+    return { ok: true, status: 204, statusText: 'No Content', json: async () => { throw new Error('no body'); } };
+  };
+  const client = createApiClient('http://localhost:3000', fetchImpl);
+
+  const result = await client.deleteGroup('g2');
+
+  assert.equal(capturedUrl, 'http://localhost:3000/groups/g2');
+  assert.equal(capturedOptions.method, 'DELETE');
+  assert.equal(result, null);
+});
+
+test('AC4: deleteGroup raises an ApiError with the API\'s refusal message on 409', async () => {
+  const fetchImpl = async () => jsonResponse(409, {
+    error: 'Group g1 is the current default group and cannot be deleted; make another group default first.',
+  });
+  const client = createApiClient('http://localhost:3000', fetchImpl);
+
+  await assert.rejects(
+    () => client.deleteGroup('g1'),
+    (err) => {
+      assert.ok(err instanceof ApiError);
+      assert.equal(err.status, 409);
+      assert.equal(
+        err.message,
+        'Group g1 is the current default group and cannot be deleted; make another group default first.',
+      );
+      return true;
+    },
+  );
+});
+
+test('AC5: updateTask sends a PATCH with the new groupId to move a task to another group', async () => {
+  let capturedOptions;
+  const fetchImpl = async (url, options) => {
+    capturedOptions = options;
+    return jsonResponse(200, { id: 1, title: 'Buy milk', completed: false, groupId: 'g2', groupName: 'Work' });
+  };
+  const client = createApiClient('http://localhost:3000', fetchImpl);
+
+  const task = await client.updateTask(1, { groupId: 'g2' });
+
+  assert.equal(capturedOptions.method, 'PATCH');
+  assert.deepEqual(JSON.parse(capturedOptions.body), { groupId: 'g2' });
+  assert.deepEqual(task, { id: 1, title: 'Buy milk', completed: false, groupId: 'g2', groupName: 'Work' });
+});
+
+test('AC6: addTask sends the groupId when one is given', async () => {
+  let capturedOptions;
+  const fetchImpl = async (url, options) => {
+    capturedOptions = options;
+    return jsonResponse(201, { id: 1, title: 'Write report', done: false, groupId: 'g2', groupName: 'Work' });
+  };
+  const client = createApiClient('http://localhost:3000', fetchImpl);
+
+  const task = await client.addTask('Write report', undefined, undefined, undefined, 'g2');
+
+  assert.deepEqual(JSON.parse(capturedOptions.body), { title: 'Write report', groupId: 'g2' });
+  assert.deepEqual(task, { id: 1, title: 'Write report', done: false, groupId: 'g2', groupName: 'Work' });
+});
+
+test('AC6: addTask sends no groupId field when none is given', async () => {
+  let capturedOptions;
+  const fetchImpl = async (url, options) => {
+    capturedOptions = options;
+    return jsonResponse(201, { id: 1, title: 'Buy milk', done: false, groupId: 'g1', groupName: 'General' });
+  };
+  const client = createApiClient('http://localhost:3000', fetchImpl);
+
+  await client.addTask('Buy milk');
+
+  assert.deepEqual(JSON.parse(capturedOptions.body), { title: 'Buy milk' });
+});
+
+test('AC7: listTasks requests the group filter when asked', async () => {
+  let capturedUrl;
+  const fetchImpl = async (url) => {
+    capturedUrl = url;
+    return jsonResponse(200, [{ id: 1, title: 'Write report', done: false, groupId: 'g2', groupName: 'Work' }]);
+  };
+  const client = createApiClient('http://localhost:3000', fetchImpl);
+
+  await client.listTasks({ group: 'g2' });
+
+  assert.equal(capturedUrl, 'http://localhost:3000/tasks?group=g2');
+});
+
+test('AC7: listTasks combines the group filter with overdue and tag', async () => {
+  let capturedUrl;
+  const fetchImpl = async (url) => {
+    capturedUrl = url;
+    return jsonResponse(200, []);
+  };
+  const client = createApiClient('http://localhost:3000', fetchImpl);
+
+  await client.listTasks({ overdue: true, tag: 'home', group: 'g2' });
+
+  assert.equal(capturedUrl, 'http://localhost:3000/tasks?overdue=true&tag=home&group=g2');
+});
+
 test('a network failure raises a clear ApiConnectionError', async () => {
   const fetchImpl = async () => {
     throw new Error('connect ECONNREFUSED');
