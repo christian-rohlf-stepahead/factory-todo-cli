@@ -43,11 +43,12 @@ async function request(baseUrl, path, options, fetchImpl) {
 
 export function createApiClient(baseUrl, fetchImpl = globalThis.fetch) {
   return {
-    addTask(title, due, tags, priority) {
+    addTask(title, due, tags, priority, groupId) {
       const body = { title };
       if (due !== undefined) body.due = due;
       if (tags !== undefined) body.tags = tags;
       if (priority !== undefined) body.priority = priority;
+      if (groupId !== undefined) body.groupId = groupId;
       return request(baseUrl, '/tasks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -55,11 +56,12 @@ export function createApiClient(baseUrl, fetchImpl = globalThis.fetch) {
       }, fetchImpl);
     },
 
-    listTasks({ overdue, tag, sort } = {}) {
+    listTasks({ overdue, tag, sort, group } = {}) {
       const params = new URLSearchParams();
       if (overdue) params.set('overdue', 'true');
       if (tag !== undefined) params.set('tag', tag);
       if (sort !== undefined) params.set('sort', sort);
+      if (group !== undefined) params.set('group', group);
       const query = params.toString();
       const path = query ? `/tasks?${query}` : '/tasks';
       return request(baseUrl, path, { method: 'GET' }, fetchImpl);
@@ -73,10 +75,11 @@ export function createApiClient(baseUrl, fetchImpl = globalThis.fetch) {
       }, fetchImpl);
     },
 
-    updateTask(id, { priority, note } = {}) {
+    updateTask(id, { priority, note, groupId } = {}) {
       const body = {};
       if (priority !== undefined) body.priority = priority;
       if (note !== undefined) body.note = note;
+      if (groupId !== undefined) body.groupId = groupId;
       return request(baseUrl, `/tasks/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -90,6 +93,30 @@ export function createApiClient(baseUrl, fetchImpl = globalThis.fetch) {
 
     deleteTask(id) {
       return request(baseUrl, `/tasks/${id}`, { method: 'DELETE' }, fetchImpl);
+    },
+
+    createGroup(name) {
+      return request(baseUrl, '/groups', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      }, fetchImpl);
+    },
+
+    listGroups() {
+      return request(baseUrl, '/groups', { method: 'GET' }, fetchImpl);
+    },
+
+    setDefaultGroup(id) {
+      return request(baseUrl, `/groups/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isDefault: true }),
+      }, fetchImpl);
+    },
+
+    deleteGroup(id) {
+      return request(baseUrl, `/groups/${id}`, { method: 'DELETE' }, fetchImpl);
     },
   };
 }
