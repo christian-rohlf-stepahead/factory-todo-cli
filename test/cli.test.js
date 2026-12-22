@@ -1060,3 +1060,76 @@ test('AC8: README documents that every task line shows its group', async () => {
 
   assert.match(readme, /\(group: /);
 });
+
+test('AC1: summary prints exactly one line, "{total} todos: {open} open, {done} done, {overdue} overdue"', async () => {
+  const { stdout, stderr, out, err } = captureOutput();
+  let capturedUrl;
+  let capturedOptions;
+  const fetchImpl = async (url, options) => {
+    capturedUrl = url;
+    capturedOptions = options;
+    return {
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      json: async () => ({ total: 5, open: 3, done: 2, overdue: 1 }),
+    };
+  };
+
+  const exitCode = await run(['summary'], { baseUrl: 'http://localhost:3000', fetchImpl, stdout, stderr });
+
+  assert.equal(exitCode, 0);
+  assert.equal(capturedUrl, 'http://localhost:3000/tasks/summary');
+  assert.equal(capturedOptions.method, 'GET');
+  assert.deepEqual(out, ['5 todos: 3 open, 2 done, 1 overdue']);
+  assert.deepEqual(err, []);
+});
+
+test('AC2: usage text documents the summary command', async () => {
+  const { stdout, stderr, out, err } = captureOutput();
+  const fetchImpl = async () => { throw new Error('should not be called'); };
+
+  const exitCode = await run([], { baseUrl: 'http://localhost:3000', fetchImpl, stdout, stderr });
+
+  assert.equal(exitCode, 0);
+  const usage = out.join('\n');
+  assert.match(usage, /^\s*summary\s+/m);
+  assert.deepEqual(err, []);
+});
+
+test('AC3: summary reports a clear error when the API is unreachable', async () => {
+  const { stdout, stderr, out, err } = captureOutput();
+  const fetchImpl = async () => { throw new Error('connect ECONNREFUSED'); };
+
+  const exitCode = await run(['summary'], { baseUrl: 'http://localhost:3000', fetchImpl, stdout, stderr });
+
+  assert.equal(exitCode, 1);
+  assert.deepEqual(out, []);
+  assert.equal(err.length, 1);
+  assert.match(err[0], /^Error: /);
+  assert.match(err[0], /http:\/\/localhost:3000/);
+});
+
+test('AC3: summary reports the API\'s error message when it returns an error', async () => {
+  const { stdout, stderr, out, err } = captureOutput();
+  const fetchImpl = async () => ({
+    ok: false,
+    status: 500,
+    statusText: 'Internal Server Error',
+    json: async () => ({ error: 'summary unavailable' }),
+  });
+
+  const exitCode = await run(['summary'], { baseUrl: 'http://localhost:3000', fetchImpl, stdout, stderr });
+
+  assert.equal(exitCode, 1);
+  assert.deepEqual(out, []);
+  assert.deepEqual(err, ['Error: summary unavailable']);
+});
+
+test('AC5: README documents the summary command in the commands table, the example list, and its output format', async () => {
+  const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
+
+  assert.match(readme, /\| `summary`/);
+  assert.match(readme, /node bin\/todo\.js summary/);
+  assert.match(readme, /\d+ todos: \d+ open, \d+ done, \d+ overdue/);
+});

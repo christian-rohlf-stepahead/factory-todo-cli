@@ -291,3 +291,24 @@ test("AC9: typing 'update --group' shows the CLI's output for the moved task, th
     assert.deepEqual(res.json.lines, ['Updated task 1  [ ] Buy milk (group: Work)']);
   });
 });
+
+test("AC4: typing 'summary' runs the same summary command as the CLI and shows its one-line output", async () => {
+  let capturedUrl;
+  const fetchImpl = async (url) => {
+    capturedUrl = url;
+    return {
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      json: async () => ({ total: 5, open: 3, done: 2, overdue: 1 }),
+    };
+  };
+
+  await withServer({ baseUrl: 'http://api.internal:3000', fetchImpl }, async (socketPath) => {
+    const res = await runCommand(socketPath, 'summary');
+
+    assert.equal(capturedUrl, 'http://api.internal:3000/tasks/summary');
+    assert.equal(res.json.exitCode, 0);
+    assert.deepEqual(res.json.lines, ['5 todos: 3 open, 2 done, 1 overdue']);
+  });
+});

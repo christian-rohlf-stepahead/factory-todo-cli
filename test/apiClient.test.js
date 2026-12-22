@@ -385,6 +385,23 @@ test('AC7: listTasks combines the group filter with overdue and tag', async () =
   assert.equal(capturedUrl, 'http://localhost:3000/tasks?overdue=true&tag=home&group=g2');
 });
 
+test('AC1: getSummary requests GET /tasks/summary and returns the counts', async () => {
+  let capturedUrl;
+  let capturedOptions;
+  const fetchImpl = async (url, options) => {
+    capturedUrl = url;
+    capturedOptions = options;
+    return jsonResponse(200, { total: 5, open: 3, done: 2, overdue: 1 });
+  };
+  const client = createApiClient('http://localhost:3000', fetchImpl);
+
+  const summary = await client.getSummary();
+
+  assert.equal(capturedUrl, 'http://localhost:3000/tasks/summary');
+  assert.equal(capturedOptions.method, 'GET');
+  assert.deepEqual(summary, { total: 5, open: 3, done: 2, overdue: 1 });
+});
+
 test('a network failure raises a clear ApiConnectionError', async () => {
   const fetchImpl = async () => {
     throw new Error('connect ECONNREFUSED');
