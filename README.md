@@ -36,6 +36,7 @@ node bin/todo.js update 1 --group g2
 node bin/todo.js complete 1
 node bin/todo.js reopen 1
 node bin/todo.js delete 1
+node bin/todo.js summary
 node bin/todo.js group add Work
 node bin/todo.js group list
 node bin/todo.js group default g2
@@ -52,6 +53,7 @@ node bin/todo.js group delete g2
 | `complete <id>`                                                        | Mark a task as done.                                                 |
 | `reopen <id>`                                                          | Mark a task as not done.                                             |
 | `delete <id>`                                                          | Delete a task.                                                        |
+| `summary`                                                              | Print how many todos there are, and how many are open, done, and overdue. |
 | `group add <name>`                                                     | Create a new group and print its id and name.                        |
 | `group list`                                                           | List every group, marking the default one.                           |
 | `group default <id>`                                                   | Set a group as the default.                                          |
@@ -94,6 +96,12 @@ default group. `group default <id>` prints `Default group is now <name>`.
 group that still holds todos or that is the current default, and the CLI
 prints that refusal message to stderr instead.
 
+`summary` asks the API for its counts across every todo in every group and
+prints them on one line, for example `5 todos: 3 open, 2 done, 1 overdue`. A
+total of one reads `1 todo: 1 open, 0 done, 0 overdue`, and an empty list
+reads `0 todos: 0 open, 0 done, 0 overdue`. An overdue todo is also counted
+as open. Any arguments after `summary` are ignored.
+
 If the API can't be reached, or it responds with an error (for example, an
 unknown task ID), the CLI prints a message starting with `Error:` to stderr
 and exits with a non-zero status instead of crashing.
@@ -101,7 +109,7 @@ and exits with a non-zero status instead of crashing.
 ## Web terminal
 
 A small Node server serves a page where you can type the same commands (`add`,
-`list`, `update`, `complete`, `reopen`, `delete`, `group add`, `group list`,
+`list`, `update`, `complete`, `reopen`, `delete`, `summary`, `group add`, `group list`,
 `group default`, `group delete`) in a browser and see the CLI's output, run
 against `TODO_API_URL` exactly as `bin/todo.js` does locally.
 

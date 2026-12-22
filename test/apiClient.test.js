@@ -436,3 +436,20 @@ test('an error response without a usable JSON body still raises a clear ApiError
     },
   );
 });
+
+test('getSummary sends a GET to /tasks/summary and returns its counts', async () => {
+  let capturedUrl;
+  let capturedOptions;
+  const fetchImpl = async (url, options) => {
+    capturedUrl = url;
+    capturedOptions = options;
+    return jsonResponse(200, { total: 5, open: 3, done: 2, overdue: 1 });
+  };
+  const client = createApiClient('http://localhost:3000', fetchImpl);
+
+  const summary = await client.getSummary();
+
+  assert.equal(capturedUrl, 'http://localhost:3000/tasks/summary');
+  assert.equal(capturedOptions.method, 'GET');
+  assert.deepEqual(summary, { total: 5, open: 3, done: 2, overdue: 1 });
+});

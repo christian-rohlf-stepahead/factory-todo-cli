@@ -31,6 +31,7 @@ Commands:
   complete <id>                                                        Mark a task as done
   reopen <id>                                                          Mark a task as not done
   delete <id>                                                          Delete a task
+  summary                                                              Print how many todos are open, done and overdue, e.g. "5 todos: 3 open, 2 done, 1 overdue"
   group add <name>                                                     Create a new group and print its id and name
   group list                                                           List every group, marking the default one
   group default <id>                                                   Set a group as the default
@@ -148,6 +149,12 @@ export async function run(argv, { baseUrl, fetchImpl, stdout = console.log, stde
         }
         const task = await client.updateTask(id, { priority, note, groupId });
         stdout(`Updated task ${formatTask(task)}`);
+        return 0;
+      }
+
+      case 'summary': {
+        const { total, open, done, overdue } = await client.getSummary();
+        stdout(`${total} ${total === 1 ? 'todo' : 'todos'}: ${open} open, ${done} done, ${overdue} overdue`);
         return 0;
       }
 

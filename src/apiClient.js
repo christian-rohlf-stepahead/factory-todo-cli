@@ -67,6 +67,10 @@ export function createApiClient(baseUrl, fetchImpl = globalThis.fetch) {
       return request(baseUrl, path, { method: 'GET' }, fetchImpl);
     },
 
+    getSummary() {
+      return request(baseUrl, '/tasks/summary', { method: 'GET' }, fetchImpl);
+    },
+
     setTaskDone(id, done) {
       return request(baseUrl, `/tasks/${id}`, {
         method: 'PATCH',
