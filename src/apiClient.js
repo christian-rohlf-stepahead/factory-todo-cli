@@ -56,6 +56,10 @@ export function createApiClient(baseUrl, fetchImpl = globalThis.fetch) {
       }, fetchImpl);
     },
 
+    getSummary() {
+      return request(baseUrl, '/tasks/summary', { method: 'GET' }, fetchImpl);
+    },
+
     listTasks({ overdue, tag, sort, group } = {}) {
       const params = new URLSearchParams();
       if (overdue) params.set('overdue', 'true');

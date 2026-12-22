@@ -40,6 +40,7 @@ node bin/todo.js group add Work
 node bin/todo.js group list
 node bin/todo.js group default g2
 node bin/todo.js group delete g2
+node bin/todo.js summary
 ```
 
 ## Commands
@@ -56,6 +57,7 @@ node bin/todo.js group delete g2
 | `group list`                                                           | List every group, marking the default one.                           |
 | `group default <id>`                                                   | Set a group as the default.                                          |
 | `group delete <id>`                                                    | Delete a group (the API refuses while it still holds todos or is the default). |
+| `summary`                                                               | Print total, open, done, and overdue task counts.                     |
 
 `--tag <tag>` may be given more than once on `add` to attach several tags to
 the new task. `--priority <level>` accepts `low`, `normal`, or `high`; the API
@@ -94,6 +96,10 @@ default group. `group default <id>` prints `Default group is now <name>`.
 group that still holds todos or that is the current default, and the CLI
 prints that refusal message to stderr instead.
 
+`summary` prints one line, `<total> todos: <open> open, <done> done, <overdue>
+overdue`, for example `5 todos: 3 open, 2 done, 1 overdue`; the counts always
+cover every task, regardless of group.
+
 If the API can't be reached, or it responds with an error (for example, an
 unknown task ID), the CLI prints a message starting with `Error:` to stderr
 and exits with a non-zero status instead of crashing.
@@ -102,8 +108,8 @@ and exits with a non-zero status instead of crashing.
 
 A small Node server serves a page where you can type the same commands (`add`,
 `list`, `update`, `complete`, `reopen`, `delete`, `group add`, `group list`,
-`group default`, `group delete`) in a browser and see the CLI's output, run
-against `TODO_API_URL` exactly as `bin/todo.js` does locally.
+`group default`, `group delete`, `summary`) in a browser and see the CLI's
+output, run against `TODO_API_URL` exactly as `bin/todo.js` does locally.
 
 ```sh
 export TODO_API_URL=http://localhost:3000   # the address your todo-api is listening on

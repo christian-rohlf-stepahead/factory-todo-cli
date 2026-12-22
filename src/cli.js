@@ -34,7 +34,8 @@ Commands:
   group add <name>                                                     Create a new group and print its id and name
   group list                                                           List every group, marking the default one
   group default <id>                                                   Set a group as the default
-  group delete <id>                                                    Delete a group`;
+  group delete <id>                                                    Delete a group
+  summary                                                              Print total, open, done, and overdue task counts`;
 
 export async function run(argv, { baseUrl, fetchImpl, stdout = console.log, stderr = console.error } = {}) {
   const client = createApiClient(baseUrl, fetchImpl);
@@ -215,6 +216,12 @@ export async function run(argv, { baseUrl, fetchImpl, stdout = console.log, stde
         }
         await client.deleteTask(id);
         stdout(`Deleted task ${id}`);
+        return 0;
+      }
+
+      case 'summary': {
+        const { total, open, done, overdue } = await client.getSummary();
+        stdout(`${total} todos: ${open} open, ${done} done, ${overdue} overdue`);
         return 0;
       }
 
