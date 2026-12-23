@@ -45,6 +45,7 @@ node bin/todo.js delete 1
 | `complete <id>`                                                        | Mark a task as done.                                                 |
 | `reopen <id>`                                                          | Mark a task as not done.                                             |
 | `delete <id>`                                                          | Delete a task.                                                        |
+| `summary`                                                              | Show how many todos there are, and how many are open, done and overdue. |
 
 `--tag <tag>` may be given more than once on `add` to attach several tags to
 the new task. `--priority <level>` accepts `low`, `normal`, or `high`; the API
@@ -72,6 +73,17 @@ prints them in the order returned, without any client-side re-sorting.
 If the API can't be reached, or it responds with an error (for example, an
 unknown task ID), the CLI prints a message starting with `Error:` to stderr
 and exits with a non-zero status instead of crashing.
+
+`summary` asks the API (`GET /tasks/summary`) for the counts of the whole list
+and prints them on one line; filters are not applied. Overdue means the same
+as in `list --overdue`. For example:
+
+```sh
+$ node bin/todo.js summary
+5 todos: 3 open, 2 done, 1 overdue
+```
+
+With exactly one todo the first word is singular (`1 todo: 1 open, 0 done, 0 overdue`).
 
 ## Web terminal
 
