@@ -10,6 +10,10 @@ export function formatTask(task) {
   return `${task.id}  ${marker} ${task.title}${due}${tags}${priority}${note}`;
 }
 
+export function formatSummary({ total, open, done, overdue }) {
+  return `${total} ${total === 1 ? 'todo' : 'todos'}: ${open} open, ${done} done, ${overdue} overdue`;
+}
+
 const ADD_USAGE = 'Usage: todo add <title> [--due YYYY-MM-DD] [--tag <tag>]... [--priority <level>]';
 const LIST_USAGE = 'Usage: todo list [--overdue] [--tag <tag>] [--sort priority]';
 const UPDATE_USAGE = 'Usage: todo update <id> [--priority <level>] [--note "<text>"]';
@@ -22,7 +26,8 @@ Commands:
   update <id> [--priority <level>] [--note "<text>"]                    Change a task's priority (low, normal, or high) and/or note (empty string clears it)
   complete <id>                                                        Mark a task as done
   reopen <id>                                                          Mark a task as not done
-  delete <id>                                                          Delete a task`;
+  delete <id>                                                          Delete a task
+  summary                                                              Show how many todos there are: open, done, and overdue`;
 
 export async function run(argv, { baseUrl, fetchImpl, stdout = console.log, stderr = console.error } = {}) {
   const client = createApiClient(baseUrl, fetchImpl);
@@ -139,6 +144,12 @@ export async function run(argv, { baseUrl, fetchImpl, stdout = console.log, stde
         }
         await client.deleteTask(id);
         stdout(`Deleted task ${id}`);
+        return 0;
+      }
+
+      case 'summary': {
+        const summary = await client.getSummary();
+        stdout(formatSummary(summary));
         return 0;
       }
 
