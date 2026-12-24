@@ -43,12 +43,13 @@ async function request(baseUrl, path, options, fetchImpl) {
 
 export function createApiClient(baseUrl, fetchImpl = globalThis.fetch) {
   return {
-    addTask(title, due, tags, priority, groupId) {
+    addTask(title, due, tags, priority, groupId, color) {
       const body = { title };
       if (due !== undefined) body.due = due;
       if (tags !== undefined) body.tags = tags;
       if (priority !== undefined) body.priority = priority;
       if (groupId !== undefined) body.groupId = groupId;
+      if (color !== undefined) body.color = color;
       return request(baseUrl, '/tasks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -75,11 +76,12 @@ export function createApiClient(baseUrl, fetchImpl = globalThis.fetch) {
       }, fetchImpl);
     },
 
-    updateTask(id, { priority, note, groupId } = {}) {
+    updateTask(id, { priority, note, groupId, color } = {}) {
       const body = {};
       if (priority !== undefined) body.priority = priority;
       if (note !== undefined) body.note = note;
       if (groupId !== undefined) body.groupId = groupId;
+      if (color !== undefined) body.color = color;
       return request(baseUrl, `/tasks/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },

@@ -46,6 +46,22 @@ function readBody(req) {
   });
 }
 
+// Splits a typed line into arguments the way a shell would for the simple
+// cases people type: "double" or 'single' quotes keep spaces inside one
+// argument (so `add "Pack lunch"` and `update 1 --note ""` work), and a
+// leading `todo` is dropped, so the commands can be typed exactly as the
+// README and help show them.
+export function splitCommand(line) {
+  const args = [];
+  const re = /"([^"]*)"|'([^']*)'|(\S+)/g;
+  let match;
+  while ((match = re.exec(line)) !== null) {
+    args.push(match[1] ?? match[2] ?? match[3]);
+  }
+  if (args[0] === 'todo') args.shift();
+  return args;
+}
+
 export function createServer({ baseUrl, fetchImpl } = {}) {
   return http.createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/') {
@@ -65,7 +81,7 @@ export function createServer({ baseUrl, fetchImpl } = {}) {
         return;
       }
 
-      const argv = (command || '').trim().split(/\s+/).filter(Boolean);
+      const argv = splitCommand(command || '');
       const lines = [];
       const collect = (line) => lines.push(line);
       const exitCode = await run(argv, { baseUrl, fetchImpl, stdout: collect, stderr: collect });

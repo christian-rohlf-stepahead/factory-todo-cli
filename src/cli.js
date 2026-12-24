@@ -7,17 +7,30 @@ export function formatTask(task) {
   const tags = task.tags && task.tags.length > 0 ? ` (tags: ${task.tags.join(', ')})` : '';
   const priority = task.priority && task.priority !== 'normal' ? ` (priority: ${task.priority})` : '';
   const group = ` (group: ${task.groupName})`;
+  const colour = task.color ? ` (colour: ${task.color})` : '';
   const note = task.note ? `\n  note: ${task.note}` : '';
-  return `${task.id}  ${marker} ${task.title}${due}${tags}${priority}${group}${note}`;
+  return `${task.id}  ${marker} ${task.title}${due}${tags}${priority}${group}${colour}${note}`;
+}
+
+export const COLOURS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple'];
+
+// Turns a --colour value into the API's "color": a colour name, or null for
+// "none". Anything else is refused before the API is asked, so the todo
+// stays unchanged.
+function parseColour(value, usage) {
+  if (value === undefined) throw new Error(usage);
+  if (value === 'none') return null;
+  if (COLOURS.includes(value)) return value;
+  throw new Error(`Unknown colour "${value}". Accepted colours: ${COLOURS.join(', ')}, none.`);
 }
 
 function formatGroup(group) {
   return `${group.id}  ${group.name}${group.isDefault ? ' (default)' : ''}`;
 }
 
-const ADD_USAGE = 'Usage: todo add <title> [--due YYYY-MM-DD] [--tag <tag>]... [--priority <level>] [--group <id>]';
+const ADD_USAGE = 'Usage: todo add <title> [--due YYYY-MM-DD] [--tag <tag>]... [--priority <level>] [--group <id>] [--colour <name>]';
 const LIST_USAGE = 'Usage: todo list [--overdue] [--tag <tag>] [--sort priority] [--group <id>]';
-const UPDATE_USAGE = 'Usage: todo update <id> [--priority <level>] [--note "<text>"] [--group <id>]';
+const UPDATE_USAGE = 'Usage: todo update <id> [--priority <level>] [--note "<text>"] [--group <id>] [--colour <name>]';
 const GROUP_ADD_USAGE = 'Usage: todo group add <name>';
 const GROUP_DEFAULT_USAGE = 'Usage: todo group default <id>';
 const GROUP_DELETE_USAGE = 'Usage: todo group delete <id>';
@@ -25,9 +38,10 @@ const GROUP_DELETE_USAGE = 'Usage: todo group delete <id>';
 const USAGE = `Usage: todo <command> [arguments]
 
 Commands:
-  add <title> [--due YYYY-MM-DD] [--tag <tag>]... [--priority <level>] [--group <id>]   Add a new task, optionally with a due date, tags, priority (low, normal, or high), and group
+  add <title> [--due YYYY-MM-DD] [--tag <tag>]... [--priority <level>] [--group <id>] [--colour <name>]   Add a new task, optionally with a due date, tags, priority (low, normal, or high), group, and colour
   list [--overdue] [--tag <tag>] [--sort priority] [--group <id>]                      List all tasks, optionally filtered by overdue/tag/group or sorted by priority
-  update <id> [--priority <level>] [--note "<text>"] [--group <id>]                    Change a task's priority (low, normal, or high), note (empty string clears it), and/or group
+  update <id> [--priority <level>] [--note "<text>"] [--group <id>] [--colour <name>]  Change a task's priority (low, normal, or high), note (empty string clears it), group, and/or colour
+                                                                       Colours: red, orange, yellow, green, blue, purple; --colour none clears it
   complete <id>                                                        Mark a task as done
   reopen <id>                                                          Mark a task as not done
   delete <id>                                                          Delete a task
@@ -46,6 +60,7 @@ export async function run(argv, { baseUrl, fetchImpl, stdout = console.log, stde
         let due;
         let priority;
         let groupId;
+        let colour;
         const tags = [];
         const titleArgs = [];
         for (let i = 0; i < args.length; i++) {
@@ -70,6 +85,8 @@ export async function run(argv, { baseUrl, fetchImpl, stdout = console.log, stde
             if (!groupId) {
               throw new Error(ADD_USAGE);
             }
+          } else if (args[i] === '--colour') {
+            colour = parseColour(args[++i], ADD_USAGE);
           } else {
             titleArgs.push(args[i]);
           }
@@ -78,7 +95,7 @@ export async function run(argv, { baseUrl, fetchImpl, stdout = console.log, stde
         if (!title) {
           throw new Error(ADD_USAGE);
         }
-        const task = await client.addTask(title, due, tags.length > 0 ? tags : undefined, priority, groupId);
+        const task = await client.addTask(title, due, tags.length > 0 ? tags : undefined, priority, groupId, colour ?? undefined);
         stdout(`Added task ${formatTask(task)}`);
         return 0;
       }
@@ -125,6 +142,7 @@ export async function run(argv, { baseUrl, fetchImpl, stdout = console.log, stde
         let priority;
         let note;
         let groupId;
+        let colour;
         for (let i = 1; i < args.length; i++) {
           if (args[i] === '--priority') {
             priority = args[++i];
@@ -141,12 +159,14 @@ export async function run(argv, { baseUrl, fetchImpl, stdout = console.log, stde
             if (!groupId) {
               throw new Error(UPDATE_USAGE);
             }
+          } else if (args[i] === '--colour') {
+            colour = parseColour(args[++i], UPDATE_USAGE);
           }
         }
-        if (!priority && note === undefined && !groupId) {
+        if (!priority && note === undefined && !groupId && colour === undefined) {
           throw new Error(UPDATE_USAGE);
         }
-        const task = await client.updateTask(id, { priority, note, groupId });
+        const task = await client.updateTask(id, { priority, note, groupId, color: colour });
         stdout(`Updated task ${formatTask(task)}`);
         return 0;
       }
