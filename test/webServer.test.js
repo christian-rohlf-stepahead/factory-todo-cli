@@ -291,3 +291,24 @@ test("AC9: typing 'update --group' shows the CLI's output for the moved task, th
     assert.deepEqual(res.json.lines, ['Updated task 1  [ ] Buy milk (group: Work)']);
   });
 });
+
+test("a command typed as in a shell, with a leading 'todo' and quotes, runs like the CLI", async () => {
+  let capturedBody;
+  const fetchImpl = async (url, options) => {
+    capturedBody = JSON.parse(options.body);
+    return {
+      ok: true,
+      status: 201,
+      statusText: 'Created',
+      json: async () => ({ id: 3, title: 'Pack lunch', done: false, groupName: 'General', color: 'blue' }),
+    };
+  };
+
+  await withServer({ baseUrl: 'http://api.internal:3000', fetchImpl }, async (socketPath) => {
+    const res = await runCommand(socketPath, 'todo add "Pack lunch" --colour blue');
+
+    assert.equal(res.json.exitCode, 0);
+    assert.deepEqual(capturedBody, { title: 'Pack lunch', color: 'blue' });
+    assert.deepEqual(res.json.lines, ['Added task 3  [ ] Pack lunch (group: General) (colour: blue)']);
+  });
+});
